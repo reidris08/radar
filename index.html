@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Радар</title>
+<meta name="theme-color" content="#0b1416">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Радар">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="manifest" href="manifest.json">
+<style>
+  :root {
+    --bg: #0b1416; --panel: #12201f; --panel2: #172a28; --line: #23403b;
+    --text: #e6f2ee; --muted: #8fb0a7; --dim: #5d7d75;
+    --calm: #46d39a; --partial: #f2b94b; --alert: #ff5f57; --info: #7cc4ff;
+    --radius: 18px;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif; }
+  body { padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+  .wrap { max-width: 560px; margin: 0 auto; padding: 14px 14px 40px; }
+  header { display: flex; align-items: center; gap: 10px; margin: 4px 2px 12px; }
+  header h1 { font-size: 22px; margin: 0; letter-spacing: .2px; }
+  header h1 span { color: var(--muted); font-weight: 500; }
+  header .grow { flex: 1; }
+  .icon-btn { background: var(--panel); border: 1px solid var(--line); color: var(--text);
+    width: 40px; height: 40px; border-radius: 12px; font-size: 18px; cursor: pointer; }
+  .places { display: flex; gap: 6px; overflow-x: auto; margin: -4px 0 12px; padding-bottom: 2px; scrollbar-width: none; }
+  .place { flex: none; padding: 7px 13px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--muted); font-size: 14px; cursor: pointer; }
+  .place.on { background: #1f5c4b; border-color: #2f8a70; color: var(--text); font-weight: 600; }
+  .place.ghost { border-style: dashed; }
+  .toast { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(520px, 92vw); background: var(--panel2); border: 1px solid #3a655d; border-radius: 14px; padding: 10px 14px; font-size: 14px; z-index: 10; }
+  .updated { font-size: 12px; color: var(--dim); text-align: right; line-height: 1.2; }
+
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; margin-bottom: 12px; }
+  .status { display: flex; align-items: center; gap: 12px; }
+  .status .dot { width: 14px; height: 14px; border-radius: 50%; background: var(--dim); flex: none; box-shadow: 0 0 0 6px rgba(255,255,255,.04); }
+  .status.calm .dot { background: var(--calm); }
+  .status.partial .dot { background: var(--partial); }
+  .status.alert .dot { background: var(--alert); animation: pulse 1.6s infinite; }
+  .status .t1 { font-size: 19px; font-weight: 650; }
+  .status .t2 { font-size: 13px; color: var(--muted); }
+  @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(255,95,87,.55);} 100% { box-shadow: 0 0 0 14px rgba(255,95,87,0);} }
+
+  .radar-card { padding: 10px 10px 12px; }
+  .radar-box { position: relative; width: 100%; max-width: 400px; margin: 0 auto; aspect-ratio: 1; }
+  canvas#radar { width: 100%; height: 100%; display: block; }
+  .legend { font-size: 12px; color: var(--dim); text-align: center; margin-top: 6px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 10px; }
+  .chip { font-size: 13px; padding: 5px 10px; border-radius: 999px; background: var(--panel2); border: 1px solid var(--line); color: var(--muted); }
+  .chip b { color: var(--text); font-weight: 650; }
+  .chip.hot { border-color: rgba(255,95,87,.55); color: #ffd2cf; }
+  .chip.hot b { color: #fff; }
+
+  .tabs { display: flex; gap: 6px; margin: 2px 0 10px; }
+  .tab { flex: 1; padding: 9px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); color: var(--muted); font-size: 14px; cursor: pointer; }
+  .tab.on { background: var(--panel2); color: var(--text); border-color: #3a655d; }
+  .feed { display: flex; flex-direction: column; gap: 8px; }
+  .msg { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; }
+  .msg.rel { border-left: 3px solid var(--info); }
+  .msg.after { border-left: 3px solid var(--partial); }
+  .msg.nat { border-left: 3px solid var(--alert); }
+  .msg .meta { display: flex; gap: 8px; align-items: baseline; font-size: 12px; color: var(--dim); margin-bottom: 3px; }
+  .msg .src { color: var(--muted); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 60%; }
+  .msg .badge { font-size: 11px; padding: 1px 7px; border-radius: 999px; background: rgba(242,185,75,.15); color: var(--partial); }
+  .msg .badge.n { background: rgba(255,95,87,.15); color: #ff8f88; }
+  .msg .txt { white-space: pre-wrap; word-break: break-word; font-size: 15px; }
+  .msg .txt.clamp { display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
+  .msg .more, .msg a { font-size: 12px; color: var(--info); text-decoration: none; background: none; border: 0; padding: 0; cursor: pointer; }
+  .msg .foot { display: flex; gap: 14px; margin-top: 4px; }
+  .empty { color: var(--dim); text-align: center; padding: 18px 8px; font-size: 14px; }
+
+  details.card summary { cursor: pointer; font-weight: 600; list-style: none; display: flex; justify-content: space-between; }
+  details.card summary::after { content: "›"; color: var(--muted); transform: rotate(90deg); transition: transform .2s; }
+  details.card[open] summary::after { transform: rotate(-90deg); }
+  details .body { margin-top: 10px; font-size: 14px; color: var(--muted); }
+  iframe.map { width: 100%; height: 72vh; border: 0; border-radius: 12px; background: #000; margin-top: 8px; }
+
+  .onboard h2 { margin: 0 0 6px; font-size: 18px; }
+  .onboard p { margin: 6px 0; color: var(--muted); font-size: 14px; }
+  .btn { display: inline-block; padding: 10px 14px; border-radius: 12px; border: 1px solid #3a655d; background: var(--panel2); color: var(--text); font-size: 15px; cursor: pointer; text-decoration: none; }
+  .btn.primary { background: #1f5c4b; border-color: #2f8a70; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  .demo-flag { background: rgba(124,196,255,.12); color: var(--info); border: 1px dashed rgba(124,196,255,.5); border-radius: 12px; padding: 8px 12px; font-size: 13px; margin-bottom: 12px; display: flex; justify-content: space-between; gap: 10px; align-items: center; }
+  .err { color: #ffb3ad; font-size: 13px; margin-top: 6px; }
+
+  dialog { border: 1px solid var(--line); background: var(--panel); color: var(--text); border-radius: 20px; padding: 0; width: min(520px, 94vw); }
+  dialog::backdrop { background: rgba(0,0,0,.6); }
+  .dlg { padding: 16px; }
+  .dlg h2 { margin: 0 0 12px; font-size: 18px; }
+  .field { margin-bottom: 12px; }
+  .field label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+  .field input, .field select { width: 100%; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font-size: 16px; }
+  .field .hint { font-size: 12px; color: var(--dim); margin-top: 3px; }
+  footer { font-size: 12px; color: var(--dim); text-align: center; margin-top: 18px; line-height: 1.5; }
+  footer a { color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Радар <span id="placeName"></span></h1>
+    <div class="grow"></div>
+    <div class="updated" id="updated"></div>
+    <button class="icon-btn" id="openSettings" aria-label="Налаштування">⚙︎</button>
+  </header>
+  <nav class="places" id="places" aria-label="Мої місця"></nav>
+
+  <div id="demoFlag" class="demo-flag" hidden>
+    <span>Це демо з вигаданими повідомленнями, щоб побачити, як виглядає сторінка.</span>
+    <button class="btn" id="exitDemo">Вийти</button>
+  </div>
+
+  <section id="onboard" class="card onboard" hidden>
+    <h2>Майже готово</h2>
+    <p>Сторінці потрібен маленький безкоштовний «посередник» (Cloudflare Worker). Він читає публічні сторінки офіційних каналів і статус тривог, бо браузер не може взяти їх напряму. Як його створити, описано в README репозиторію, це хвилин 5.</p>
+    <p>Поки його немає, нижче вже працює офіційна мапа тривог.</p>
+    <div class="row">
+      <button class="btn primary" id="onbSettings">Вставити адресу посередника</button>
+      <button class="btn" id="onbDemo">Подивитися демо</button>
+    </div>
+  </section>
+
+  <section class="card status" id="status">
+    <div class="dot"></div>
+    <div>
+      <div class="t1" id="st1">Завантаження…</div>
+      <div class="t2" id="st2"></div>
+    </div>
+  </section>
+
+  <section class="card radar-card">
+    <div class="radar-box"><canvas id="radar"></canvas></div>
+    <div class="legend">Позначка показує сторону, звідки Повітряні сили повідомили про загрозу, а не точне місце. Звідки в останні 60 хв.</div>
+    <div class="chips" id="chips"></div>
+  </section>
+
+  <div class="tabs" role="tablist">
+    <button class="tab on" data-tab="mine">Моє місто</button>
+    <button class="tab" data-tab="all">Вся країна</button>
+  </div>
+  <section class="feed" id="feed"></section>
+
+  <details class="card" id="mapDetails" style="margin-top:12px">
+    <summary>Мапа тривог</summary>
+    <div class="body">
+      <div class="tabs" style="margin-top:0">
+        <button class="tab mapsw" data-map="official">Офіційна</button>
+        <button class="tab mapsw" data-map="alerts">alerts.in.ua</button>
+      </div>
+      <div id="mapNote"></div>
+      <iframe class="map" id="mapFrame" title="Мапа тривог" loading="lazy"></iframe>
+      <div style="margin-top:6px"><a id="mapLink" href="https://map.ukrainealarm.com/" target="_blank" rel="noopener" style="color:var(--info)">Відкрити мапу окремо</a></div>
+    </div>
+  </details>
+
+  <details class="card">
+    <summary>Звідки дані і чого тут немає</summary>
+    <div class="body">
+      <p>Тільки офіційні джерела: канал Повітряних сил ЗСУ, канал вашої ОВА (і ті, що ви додасте самі) та статус тривог. Повідомлення показуються дослівно, з посиланням на оригінал.</p>
+      <p>Тут немає і не буде роботи ППО, місць влучань до офіційних повідомлень, фото чи відео з місць подій. Не поширюйте таке, це заборонено законом і допомагає ворогу.</p>
+      <p>Сторінка нічого не надсилає і не сповіщає. Вона не замінює тривогу: під час тривоги йдіть в укриття, навіть якщо радар порожній.</p>
+    </div>
+  </details>
+
+  <footer>
+    Дані оновлюються кожні 30 секунд, поки сторінка відкрита.<br>
+    <a href="https://t.me/kpszsu" target="_blank" rel="noopener">Повітряні сили</a> ·
+    <a href="https://map.ukrainealarm.com/" target="_blank" rel="noopener">Офіційна мапа</a>
+  </footer>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+<dialog id="settings">
+  <form method="dialog" class="dlg" id="settingsForm">
+    <h2 id="dlgTitle">Налаштування</h2>
+    <div class="field"><label for="fOblast">Область</label><select id="fOblast"></select></div>
+    <div class="field"><label for="fCity">Місто</label><input id="fCity" autocomplete="off" placeholder="Кременчук" list="cityList"><datalist id="cityList"></datalist>
+      <div class="hint">За назвою сторінка шукає ваше місто й область у повідомленнях Повітряних сил. Можна вибрати зі списку або вписати будь-яке.</div></div>
+    <div class="field"><label for="fExtra">Додаткові слова для пошуку (через кому)</label><input id="fExtra" autocomplete="off" placeholder="Горішні Плавн, Світловодськ">
+      <div class="hint">Наприклад, сусідні міста чи райони. Можна писати початок слова.</div></div>
+    <div class="field"><label for="fOva">Канал ОВА</label><input id="fOva" autocomplete="off" placeholder="poltavskaOVA">
+      <div class="hint">Ім'я каналу з посилання t.me/… Підставляється за областю, можна змінити.</div></div>
+    <div class="field"><label for="fChannels">Інші офіційні канали (через кому)</label><input id="fChannels" autocomplete="off" placeholder="наприклад, канал міськради">
+      <div class="hint">Лише офіційні канали влади. До 4 штук.</div></div>
+    <div class="field"><label for="fWorker">Адреса посередника</label><input id="fWorker" autocomplete="off" inputmode="url" placeholder="https://radar.ваше-імʼя.workers.dev">
+      <div class="hint">Її видає Cloudflare після створення Worker (див. README).</div></div>
+    <div class="row" style="justify-content:flex-end">
+      <button class="btn" type="button" id="delPlace" style="margin-right:auto">Видалити місто</button>
+      <button class="btn" value="cancel">Скасувати</button>
+      <button class="btn primary" value="save" id="saveSettings">Зберегти</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="places.js"></script>
+<script src="analyze.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
